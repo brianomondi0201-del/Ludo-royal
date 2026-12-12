@@ -1,0 +1,578 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ludo Royal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-royal: #3a2370;
+            --bg-royal-dark: #281652;
+            --green: #11b642;
+            --green-dark: #0b9935;
+            --red: #ea2b2b;
+            --red-dark: #c51e1e;
+            --yellow: #f9cc15;
+            --yellow-dark: #d6a908;
+            --blue: #158cf9;
+            --blue-dark: #0f73d1;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 35%, #462b85 0%, #3a2370 55%, #2c1959 100%);
+            color: #ffffff;
+            height: 100dvh;
+            width: 100vw;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Main Game Stage Container (Mobile Portrait Focused) */
+        .game-stage {
+            width: 100%;
+            max-width: 460px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px 10px 12px;
+        }
+
+        /* External Player Docks (Above & Below Board) */
+        .player-dock-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 62px;
+            padding: 0 4px;
+            flex-shrink: 0;
+        }
+
+        .ext-seat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .ext-seat.inactive {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .avatar-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 10px;
+            background: #27184c;
+            border: 2.5px solid #594194;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            position: relative;
+            transition: all 0.25s ease;
+        }
+
+        .avatar-box.active-turn {
+            transform: scale(1.06);
+            box-shadow: 0 0 16px currentColor;
+        }
+
+        /* Square Dice Box matching reference */
+        .dice-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 10px;
+            background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+            border: 3px solid #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4), inset 0 2px 3px #ffffff;
+            transition: transform 0.15s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .dice-box:active {
+            transform: scale(0.93);
+        }
+
+        .dice-box.ready-to-roll {
+            animation: diceGlowPulse 1.2s infinite ease-in-out;
+        }
+
+        .dice-box.rolling-anim {
+            animation: diceShake 0.42s infinite linear;
+        }
+
+        @keyframes diceGlowPulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.08); }
+        }
+
+        @keyframes diceShake {
+            0% { transform: rotate(0deg) scale(1.08); }
+            25% { transform: rotate(-14deg) scale(1.12); }
+            50% { transform: rotate(12deg) scale(1.08); }
+            75% { transform: rotate(-10deg) scale(1.12); }
+            100% { transform: rotate(0deg) scale(1.08); }
+        }
+
+        /* Animated Pointing Hand Cue */
+        .pointing-hand {
+            width: 42px;
+            height: 42px;
+            animation: handNudge 0.85s infinite ease-in-out;
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.45));
+            pointer-events: none;
+        }
+
+        @keyframes handNudge {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(-8px); }
+        }
+
+        /* Crisp 15x15 White-Bordered Ludo Board */
+        .board-frame {
+            width: min(94vw, 56dvh, 430px);
+            height: min(94vw, 56dvh, 430px);
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 4px;
+            box-shadow: 0 12px 32px rgba(15, 7, 38, 0.65), 0 0 0 2px rgba(255,255,255,0.85);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .ludo-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            background: #ffffff;
+        }
+
+        .cell {
+            border: 0.5px solid #cbd5e1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Exact Quadrant Colors */
+        .c-green { background-color: var(--green); border-color: rgba(0,0,0,0.12); }
+        .c-red { background-color: var(--red); border-color: rgba(0,0,0,0.12); }
+        .c-yellow { background-color: var(--yellow); border-color: rgba(0,0,0,0.12); }
+        .c-blue { background-color: var(--blue); border-color: rgba(0,0,0,0.12); }
+
+        /* 4 Corner Yards (6x6 each) */
+        .yard {
+            position: absolute;
+            width: 40%;
+            height: 40%;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Top-Left: Green, Top-Right: Red, Bottom-Left: Yellow, Bottom-Right: Blue */
+        .yard-green  { top: 0; left: 0; background: var(--green); border-top-left-radius: 11px; }
+        .yard-red    { top: 0; right: 0; background: var(--red); border-top-right-radius: 11px; }
+        .yard-yellow { bottom: 0; left: 0; background: var(--yellow); border-bottom-left-radius: 11px; }
+        .yard-blue   { bottom: 0; right: 0; background: var(--blue); border-bottom-right-radius: 11px; }
+
+        .yard-inner-box {
+            width: 68%;
+            height: 68%;
+            border-radius: 14px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            place-items: center;
+            padding: 8%;
+        }
+
+        .yard-green .yard-inner-box  { background: var(--green-dark); }
+        .yard-red .yard-inner-box    { background: var(--red-dark); }
+        .yard-yellow .yard-inner-box { background: var(--yellow-dark); }
+        .yard-blue .yard-inner-box   { background: var(--blue-dark); }
+
+        .yard-hole {
+            width: 66%;
+            height: 66%;
+            border-radius: 50%;
+        }
+
+        .yard-green .yard-hole  { background: var(--green); }
+        .yard-red .yard-hole    { background: var(--red); }
+        .yard-yellow .yard-hole { background: var(--yellow); }
+        .yard-blue .yard-hole   { background: var(--blue); }
+
+        .yard-label {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+            letter-spacing: 0.2px;
+            line-height: 1;
+        }
+
+        .yard-pct {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+            line-height: 1;
+        }
+
+        /* Center 3x3 Home Triangles */
+        .center-goal {
+            position: absolute;
+            top: 40%;
+            left: 40%;
+            width: 20%;
+            height: 20%;
+            z-index: 4;
+        }
+
+        /* Collectible Gold Coin on Track */
+        .board-coin {
+            width: 74%;
+            height: 74%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b 65%, #b45309);
+            border: 1.5px solid #92400e;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.35), inset 0 1px 2px #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: coinFloat 2s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes coinFloat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); filter: brightness(1.12); }
+        }
+
+        /* Tokens Layer */
+        .tokens-layer {
+            position: absolute;
+            inset: 4px;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .token-unit {
+            position: absolute;
+            width: 6.4%;
+            height: 6.4%;
+            transform: translate(-50%, -58%);
+            transition: left 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        top 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        transform 0.18s ease;
+            pointer-events: auto;
+            cursor: default;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .token-unit.movable {
+            cursor: pointer;
+            z-index: 40 !important;
+            animation: pinBounce 0.85s infinite ease-in-out;
+        }
+
+        .token-unit.hopping {
+            transform: translate(-50%, -95%) scale(1.24) !important;
+            z-index: 45 !important;
+        }
+
+        @keyframes pinBounce {
+            0%, 100% { transform: translate(-50%, -62%) scale(1.08); filter: drop-shadow(0 0 6px #ffffff); }
+            50% { transform: translate(-50%, -82%) scale(1.18); filter: drop-shadow(0 0 10px #fef08a); }
+        }
+
+        /* Bottom Toolbar Styling (Matches Screenshot) */
+        .bottom-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .tool-icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #c4b5fd;
+            background: transparent;
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+
+        .tool-icon-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .tool-icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Glowing Cyan Power-Six Dice Button */
+        .power-six-btn {
+            position: relative;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, #f8fafc, #dbeafe);
+            border: 2.5px solid #38bdf8;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.75), inset 0 0 6px #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+        }
+
+        .power-six-btn:active {
+            transform: scale(0.92);
+        }
+
+        .power-six-btn.armed {
+            box-shadow: 0 0 24px #22d3ee, 0 0 0 3px #fef08a;
+            transform: scale(1.08);
+        }
+
+        .power-badge-count {
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .power-badge-plus {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            padding: 1px 4px;
+            border-radius: 5px;
+            background: #6366f1;
+            color: #fef08a;
+            font-size: 8px;
+            font-weight: 800;
+            border: 1px solid #ffffff;
+        }
+
+        /* Dark Purple Fast-Forward Pill Button */
+        .ff-pill-btn {
+            position: relative;
+            height: 44px;
+            padding: 0 22px;
+            border-radius: 12px;
+            background: #26164c;
+            border: 1.5px solid rgba(196, 181, 253, 0.22);
+            color: #c4b5fd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.15s ease;
+        }
+
+        .ff-pill-btn.fast-active {
+            background: #432882;
+            border-color: #a78bfa;
+            color: #fef08a;
+        }
+
+        /* Floating Toast Banner */
+        .toast-banner {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            background: rgba(24, 13, 51, 0.94);
+            border: 1.5px solid rgba(250, 204, 21, 0.6);
+            color: #ffffff;
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 60;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+            white-space: nowrap;
+        }
+
+        .toast-banner.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Confetti */
+        .confetti {
+            position: fixed;
+            width: 9px;
+            height: 9px;
+            top: -12px;
+            z-index: 100;
+            animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+            to { transform: translateY(105vh) rotate(720deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Status / Coin Notification Toast -->
+    <div id="toastBanner" class="toast-banner">Tap the dice to roll!</div>
+
+    <div class="game-stage">
+        <!-- TOP EXTERNAL ROW: Green (Top-Left) & Red (Top-Right) -->
+        <div class="player-dock-row">
+            <!-- Top-Left Seat: Green (Player ID 0) -->
+            <div id="ext-seat-0" class="ext-seat inactive">
+                <div id="avatar-0" class="avatar-box" style="color: var(--green); border-color: var(--green);"></div>
+                <div id="dice-box-0" class="dice-box hidden" onclick="onDiceBoxClick(0)"></div>
+            </div>
+
+            <!-- Top-Right Seat: Red (Player ID 1) -->
+            <div id="ext-seat-1" class="ext-seat">
+                <div id="dice-box-1" class="dice-box hidden" onclick="onDiceBoxClick(1)"></div>
+                <div id="avatar-1" class="avatar-box" style="color: var(--red); border-color: var(--red);"></div>
+            </div>
+        </div>
+
+        <!-- CENTER 15x15 LUDO BOARD -->
+        <div class="board-frame">
+            <div id="ludoGrid" class="ludo-grid">
+                <!-- 15x15 Track Cells Injected via JS -->
+
+                <!-- Top-Left Yard: GREEN -->
+                <div class="yard yard-green">
+                    <span id="yard-name-0" class="yard-label top-1.5">Green</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-pct-0" class="yard-pct bottom-1">0%</span>
+                </div>
+
+                <!-- Top-Right Yard: RED -->
+                <div class="yard yard-red">
+                    <span id="yard-name-1" class="yard-label top-1.5">Computer2</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-pct-1" class="yard-pct bottom-1">0%</span>
+                </div>
+
+                <!-- Bottom-Left Yard: YELLOW -->
+                <div class="yard yard-yellow">
+                    <span id="yard-pct-3" class="yard-pct top-1">0%</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-name-3" class="yard-label bottom-1.5">Player</span>
+                </div>
+
+                <!-- Bottom-Right Yard: BLUE -->
+                <div class="yard yard-blue">
+                    <span id="yard-pct-2" class="yard-pct top-1">0%</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-name-2" class="yard-label bottom-1.5">Blue</span>
+                </div>
+
+                <!-- Center 3x3 Goal Triangles -->
+                <div class="center-goal">
+                    <svg viewBox="0 0 100 100" class="w-full h-full block">
+                        <!-- Left: Green -->
+                        <polygon points="0,0 50,50 0,100" fill="#11b642"/>
+                        <!-- Top: Red -->
+                        <polygon points="0,0 100,0 50,50" fill="#ea2b2b"/>
+                        <!-- Right: Blue -->
+                        <polygon points="100,0 100,100 50,50" fill="#158cf9"/>
+                        <!-- Bottom: Yellow -->
+                        <polygon points="0,100 100,100 50,50" fill="#f9cc15"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Tokens Layer -->
+            <div id="tokensLayer" class="tokens-layer"></div>
+        </div>
+
+        <!-- BOTTOM EXTERNAL ROW: Yellow (Bottom-Left) & Blue (Bottom-Right) -->
+        <div class="player-dock-row">
+            <!-- Bottom-Left Seat: Yellow (Player ID 3) -->
+            <div id="ext-seat-3" class="ext-seat">
+                <!-- Coin / Boost Pill Indicator -->
+                <div onclick="openProfileModal()" class="flex flex-col items-center justify-center bg-[#24144b] border border-purple-400/30 rounded-full px-2 py-1.5 cursor-pointer shadow">
+                    <span class="text-[9px] font-extrabold bg-indigo-500 text-amber-300 px-1.5 rounded-full leading-tight mb-0.5">COIN</span>
+                    <span id="hudCoinCount" class="text-[11px] font-bold text-amber-300 leading-none">25</span>
+                </div>
+
+                <div id="dice-box-3" class="dice-box" style="border-color: var(--yellow);" onclick="onDiceBoxClick(3)"></div>
+
+                <!-- Animated Pointing Hand Cue -->
+                <div id="handCue-3" class="pointing-hand">
+                    <svg viewBox="0 0 36 36" fill="none" stroke="#ffffff"
